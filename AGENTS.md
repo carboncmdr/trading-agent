@@ -218,7 +218,7 @@
 - 英文版 README 跳转中文版链接文字：已统一为「简体中文」（2026-07-18 确认）
 
 <!-- commit-skill: repo-sponsors = ok -->
-- 仓库 Sponsors 按钮：已就绪（xhqing/.github 全局默认 FUNDING.yml，2026-07-19 确认）
+- 仓库 Sponsors 按钮：已就绪（carboncmdr/.github 全局默认 FUNDING.yml，2026-07-19 确认）
 
 <!-- commit-skill: readme-no-stars-badge = ok -->
 - README 徽章：已不含 GitHub Stars 数量徽章（2026-08-03 确认）
