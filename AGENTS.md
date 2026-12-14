@@ -92,13 +92,24 @@
 - **怎么用**：新写 / 修改任何一条规定时，同步评估并落地工具强制手段，按强制力从高到低优先选：① **hook / 脚本硬拦**（PreToolUse 阻断、下单脚本内置校验拒单，如 monitor_guard.py 跑法拦截、open_position 时间闸）；② **决策时刻工具在场打印**（相关脚本在相关时段输出规定原文要点，如段结束 VWAP 检查、停盯边界提醒）；③ **定时重读**（周期性提醒里带「重读规定」动作，如每 10 分钟重估提醒重读硬性护栏）。三层都不适用时，在该规定条文处**显式注明「无法工具强制 + 理由」**（例：依赖外部信息源真实性的规定、纯认知判断类规定）。
 - **边界**：本条管「怎么让规定被执行」，不管「规定内容本身是否合理」；工具强制手段的改动照常记 CHANGELOG（含回归风险评估）。
 
+## 盯盘流程的两条硬约束（2026-12-14 用户立，工具强制）
+
+盯盘是靠「采样段结束 → AI 分析 → 重启下一段」驱动的不间断循环，任何会把回合卡住、或把关键路径移到另一台机器的动作，都会让密采样链断掉。用户 2026-12-14 立了两条规矩，完整口径与替代流程见 `.pi/skills/trade/SKILL.md`「操作原则」第 2 条 /硬性护栏第 9 条、`references/monitoring.md`「盯盘不阻塞的两条硬约束」。
+
+1. **盯盘流程中禁止用 `AskUserQuestion` 阻塞盯盘**：它调用后本回合挂起等用户点选，段结束没人分析、没人重启下一段。确需用户知道 / 决定的事 → `background_run` 跑 `.pi/skills/trade/scripts/ask_notify.py` 后台发 Linda（飞书）通知 + 写待答队列 `state/pending_questions/`，AI 按默认处置继续盯盘；**需要点选才能做的安全动作（切实盘 / 熔断重启确认）盯盘期间一律不执行**，延后到停盯后确认。工具强制：`.pi/extensions/ask-question.ts` 提问前先跑 `hooks/ask_guard.py`，判定为盯盘会话即拦截。
+2. **盯盘流程禁止使用 macmini**：预热 / 采样 / 分析 / 执行 / 收尾一律在本机跑（`macmini_run` / `macmini_status` / `ssh mac-mini …` / `scp` / `rsync` / 本机 `macmini` CLI 都不用）。原因：macmini 是独立 clone，远端不可达会直接断掉盯盘；两台机 `state/`（熔断 / 互斥 / 认领）时序不一致会让风控判断错位。工具强制：`hooks/macmini_guard.py` 在「港美可交易窗口」或「本会话被判为盯盘会话」时拦截；盘外（复盘 / 开发）不拦。
+
+**边界（诚实）**：macmini 上既有的两个 launchd 定时提醒（电源提醒 / 持仓提醒）属于「通知通道」、不是盯盘执行链，不在守卫范围——2026-12-14 现状，要一并撤掉需另行改造（改到本机 launchd，本机休眠时会漏发）。
+
 ## hooks：单一源在项目根 `hooks/`，由 pi 扩展桥接（2026-11-05 改为 pi-only）
 
 本项目全部 hook 脚本在项目根 **`hooks/`**（唯一源，不复制；2026-11-05 从旧路径迁到项目根）。项目只使用 pi 宿主，pi 没有内建的 hooks 配置机制（官方扩展点是 Extensions），故由 **`.pi/extensions/trade-guards.ts`** 把 pi 事件合成 hook 协议风格的 payload（`tool_name` / `tool_input` / `tool_response` / `session_id` 字段同名）、spawn 同一批 Python 脚本——规则永远单一源，改 Python 脚本立即生效，pi 端不需要动扩展。
 
 映射：
 
-- `tool_call`（`bash` / `background_run` 的 command）→ `secret_guard.py pretool` + `monitor_guard.py pretool` + `jms_guard.py pretool` + `watch_commit_guard.py pretool`（退出码 2 = pi 拦截、stderr 回给 AI；最后一个只在盯盘 worktree 有 ≥2 会话在场且命令是 `git add -A/.` 时拦）。
+- `tool_call`（`bash` / `background_run` 的 command）→ `secret_guard.py pretool` + `monitor_guard.py pretool` + `jms_guard.py pretool` + `watch_commit_guard.py pretool`（退出码 2 = pi 拦截、stderr 回给 AI；最后一个只在盯盘 worktree 有 ≥2 会话在场且命令是 `git add -A/.` 时拦）+ `macmini_guard.py pretool`（命令里出现 `mac-mini` / `macmini` 且处在盯盘流程时拦，2026-12-14 立）。
+- `tool_call`（`macmini_run` / `macmini_status` 工具）→ 同一份 `macmini_guard.py pretool`（盯盘流程禁用 macmini）。
+- `tool_call`（`AskUserQuestion`）→ `ask_guard.py pretool`（由 `.pi/extensions/ask-question.ts` 在提问前直接调用；判定为盯盘会话即拦截并回给 AI 替代路径，2026-12-14 立）。
 - `tool_call`（`read` 工具）→ 扩展直接拦 accounts.json / `~/.tigeropen` 等凭证文件（pi 没有 settings 层 deny，不补就是防线缺口）。
 - `tool_result`（`edit` / `write`）→ `changelog_guard.py`（CHANGELOG / TODO 卫生提醒追加进工具结果）。
 - `tool_result`（`background_stop`）→ `monitor_guard.py taskstop`（密采样停盯提醒）。

@@ -12,7 +12,8 @@
 | 后台跑密采样段 | `background_run` 工具（**全局** pi 扩展提供，2026-10-11 自项目扩展上移），段结束以 `[后台任务完成]` 消息唤醒 AI（附输出尾部） |
 | 查看后台任务 | `background_list` |
 | 停止后台任务 | `background_stop` |
-| 结构化提问（实盘授权 / 熔断重启确认） | `AskUserQuestion`（项目扩展 `.pi/extensions/ask-question.ts` 同名提供） |
+| 结构化提问（实盘授权 / 熔断重启确认） | `AskUserQuestion`（项目扩展 `.pi/extensions/ask-question.ts` 同名提供）——⚠️ **盯盘流程中禁用**（2026-12-14 立，`hooks/ask_guard.py` 硬拦），改走 `scripts/ask_notify.py` 后台飞书通知 |
+| macmini 分流（重活外移） | ⛔ **盯盘流程中禁用**（2026-12-14 立，`hooks/macmini_guard.py` 硬拦）；盘外（复盘 / 开发）不受限 |
 | 会话 ID（认领 / 互斥闸 / 实盘解锁绑定） | 环境变量 `PI_SESSION_ID`（会话记录文件另有 `PI_SESSION_FILE`） |
 | 护栏 hooks | `.pi/extensions/trade-guards.ts` 把 pi 事件合成 hook payload、spawn 项目根 `hooks/*.py`（单一源，规则改 Python 脚本即可） |
 | 实盘授权见证 | `live_auth_witness.py` 由 pi 的 `AskUserQuestion` 扩展把用户真实点选合成 PostToolUse payload 触发见证，点击不可伪造 |
@@ -26,6 +27,7 @@
    `tmp/pi-bg/<stag>-<id>.log`（按会话分名，多会话并行不互相污染；2026-11-11 起 `stag` 用完整会话标识，全局扩展不再截前 8 位，见 Issue #77 / T188HKUS）；**照常先读数据 + 分析 + 写心跳，
    再 `background_run` 下一段**（40 秒一段、段间不 sleep、不连跑多段）。
 2. **提问用 `AskUserQuestion`**（参数：`questions: [{question, header?, options:[{label, description?}], multiSelect?}]`）。
+   ⚠️ **盯盘流程中禁用（2026-12-14 用户立，工具强制）**：`ask-question.ts` 提问前先跑 `hooks/ask_guard.py`，判定为盯盘会话即拦截并回给 AI 替代路径（`scripts/ask_notify.py` 后台通知 + 待答队列）。理由与完整流程见 `monitoring.md`「盯盘不阻塞的两条硬约束」。
    用户 Esc / 未答 = 无答案，不产生实盘授权凭证；实盘授权问题仍必须含打码号 `67****91` 或
    `--account live` 字样 + 「实盘」字样 + 授权范围（`live_auth_witness.py` 的判定条件）。
 3. **护栏由 `.pi/extensions/trade-guards.ts` 桥接**：把 pi 事件合成 hook payload、spawn 同一批
@@ -54,3 +56,5 @@ nohup 采样段拦截 / 采样段拼 sleep 拦截 / 干净采样命令放行 / t
 实测正常（对本会话返回 True、对不存在会话返回 False）。
 
 **盘中实战验收（采样循环 / 互斥闸并行 / 实盘解锁链）留 TODO T159**。
+
+**2026-12-14（盯盘不阻塞两守卫）**：`hooks/ask_guard.py` 与 `hooks/macmini_guard.py` 用 monkeypatch 做了逐条判定测试——ask_guard：非盯盘放行 / 盯盘拦截（提示含 `ask_notify.py` 替代命令）/ 其它工具放行 / 盯盘注册表命中拦截；macmini_guard：`ssh mac-mini` / `scp … mac-mini:` / `rsync … mac-mini:` / `macmini -l` / `macmini df -h` 拦截，`echo hello` / `grep macmini` / 普通交易脚本放行，`macmini_run` / `macmini_status` 工具名拦截，盘外 + 非盯盘会话放行。`scripts/ask_notify.py`：`--dry-run` 与去重路径跑通；发送路径用替身函数验证（消息首行自动带 session_id、待答记录状态 `notify=sent`）——**未向真实飞书实发测试消息**。扩展语法 `ts-syntax-check` 通过。

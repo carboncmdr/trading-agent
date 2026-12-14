@@ -1,5 +1,8 @@
 # 复盘与评估方法论（详细参考）
 
+<!-- math-vars-ok: Delta, eta, sigma, L, M, N, T, X, Y, Z —— 历史公式文本里的既有记号
+     （sigma 是收益标准差、eta 是锁利效率、X/Y/Z 是单笔 R 序列下标），本文件不是它们的首次定义处。 -->
+
 > 本文件是 trade skill `SKILL.md` 的复盘 / 评估详细方法论。盯盘时不加载；**收到用户明确的复盘指令时读取本文件**，按此逐项统计与评估。SKILL.md 只保留复盘触发条件、工具入口与读图纪律。
 
 ## 复盘分析（收到用户复盘指令时做，2026-07-16 立）
@@ -113,7 +116,7 @@ $$\text{回吐}_i:=\max(\mathrm{MFE}_i-R_i,\ 0)\geq 0.$$
 
 - **状态文件** `tmp/circuit_breaker.json`（`scripts/circuit_breaker.py` 管理）：`status: ok | tripped`，触发时间、原因、证据快照、变更历史。`ok` = 实盘开仓正常（仍需 live 授权解锁等既有闸）；`tripped` = 实盘开仓一律拒单。
 - **触发流程（trip，保护方向、无需用户确认）**：复盘时 `review.py` 末尾「实盘熔断核对」段机械判读两级判据（固定用全体真实样本、不受 `--mode` 过滤影响）——第二级两条件同时满足 → **AI 直接跑 `circuit_breaker.py trip --reason "判据+证据" --evidence-json '{...}'`**（与连败闸同理：保护动作自动化），并在复盘报告写明已熔断。与 live_unlock「上锁自动、解锁人工」同哲学。
-- **解除流程（reset，放开风险方向、钥匙在用户手里）**：见下「重启判据」——达标后 AI 发 **AskUserQuestion**（选项含「确认重启实盘 / 维持熔断」），用户点确认后才可跑 `circuit_breaker.py reset --confirmed-by-user "留痕文本"`；脚本对不带该参数的 reset 直接拒绝执行（AI 忘问用户时参数这道仪式性闸拦住）。**reset 无 --force 旁路、盘中不存在强开通道**——用户若坚持盘中立即重启，须先跑 reset（显式动作、历史留痕）。
+- **解除流程（reset，放开风险方向、钥匙在用户手里）**：见下「重启判据」——达标后 AI 发 **AskUserQuestion**（选项含「确认重启实盘 / 维持熔断」），用户点确认后才可跑 `circuit_breaker.py reset --confirmed-by-user "留痕文本"`；脚本对不带该参数的 reset 直接拒绝执行（AI 忘问用户时参数这道仪式性闸拦住）。**reset 无 --force 旁路、盘中不存在强开通道**——用户若坚持盘中立即重启，须先跑 reset（显式动作、历史留痕）。**⚠️ 盯盘流程中的特例（2026-12-14 立）**：盯盘期间禁止用 `AskUserQuestion` 阻塞（`hooks/ask_guard.py` 硬拦），所以若重启判据恰好在盯盘中途达标 → 先 `scripts/ask_notify.py` 后台发 Linda 通知、**保持熔断不放开**，等停盯收尾后再点选确认；盯盘期间一律不开实盘新仓。
 - **开仓闸接入**：`open_position_tiger.py` / `open_position_tiger_us.py` 在 live 授权闸之后调 `circuit_breaker.check_gate(account, ...)`——`--account live` 且 tripped → `blocked_by: circuit_breaker` 结构化拒单。**只拦实盘开仓**：平仓 / 移损 / 移盈不拦（风控动作任何时候可用——持仓在、熔断中也要能平掉，只拦进攻不拦撤退）；**模拟盘 / 信号不拦**——熔断期恰是模拟盘修整验证场，重启判据的数据源就是熔断期间的模拟盘 / 信号新样本。
 - **在场打印两处**：`preflight.py` 启动时打印熔断状态（熔断中亮 🛑 + 解除指引）；`review.py` 末尾核对段（决策时刻在场）。参数（enabled / pg_pos_floor / recent_winless_required / resume_min_trades）在 `config.json risk.circuit_breaker`，调参改配置不改代码。
 
@@ -136,7 +139,7 @@ $$\text{回吐}_i:=\max(\mathrm{MFE}_i-R_i,\ 0)\geq 0.$$
 
 1. **修整结论已出（定性）**：触发熔断后的复盘已定位策略失效原因，且对应修整动作已落地（护栏 / 参数 / 执行修正）——修整结论记录在触发后的复盘报告里，不能「感觉好了」就重启。
 2. **模拟验证段达标（定量、机械可判）**：修整动作落地后，模拟盘（auto_paper）或信号新样本 **≥ `resume_min_trades`（10）笔**，且该段内：① 合计净 R > 0（EV>0）；② 无 3 连败（未触发过第一级降频线）。核对方法：该段样本单独跑 `review.py --mode auto_paper`（或 signal）看段内统计。
-3. **用户确认**：两项都达标 → AI 发 AskUserQuestion（问题含熔断触发原因摘要 + 验证段数据，选项含「确认重启实盘 / 维持熔断」），用户点「确认重启实盘」后 AI 跑 `reset --confirmed-by-user "确认文本"`。
+3. **用户确认**：两项都达标 → AI 发 AskUserQuestion（问题含熔断触发原因摘要 + 验证段数据，选项含「确认重启实盘 / 维持熔断」），用户点「确认重启实盘」后 AI 跑 `reset --confirmed-by-user "确认文本"`。**若这一步落在盯盘流程中**（2026-12-14 立）：盯盘期间不弹 AskUserQuestion（被 `hooks/ask_guard.py` 拦），改 `scripts/ask_notify.py` 后台通知 + 保持熔断，停盯收尾后再确认。
 
 **统计依据标注（「交易逻辑建议必须有数理统计基础」规矩）**：触发判据（80% / 5 笔）是 2026-08-17 蒙特卡洛标定，直接复用；重启判据的参数（10 笔 / EV>0 / 无 3 连败）是参考第二级标定（N≥10 后正常期 $P(g>0)$ 历史最低 89%）与第一级连败口径的**工程组合、未做独立蒙特卡洛标定**——属待样本验证的假设；后续若发现「重启后复发」（重启后又触发熔断）频繁，须重新标定（记录复发案例入复盘）。
 
