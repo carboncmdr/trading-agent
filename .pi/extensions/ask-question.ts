@@ -61,6 +61,33 @@ export default function askQuestion(pi: ExtensionAPI) {
 			if (!questions || questions.length === 0) {
 				return { content: [{ type: "text", text: "❌ 未提供问题" }], isError: true, details: {} };
 			}
+
+			// 盯盘流程禁止阻塞式提问（2026-12-14 用户立，工具强制）：AskUserQuestion 会挂起
+			// 本回合等用户点选，段结束时没人分析、没人重启下一段，40 秒密采样链直接断。
+			// 判定与替代路径全在 `hooks/ask_guard.py`（规则单一源）。守卫自身异常不阻断
+			// 提问（fail-open，与项目其它守卫口径一致）。
+			try {
+				const guard = await runHook("ask_guard.py", ["pretool"], {
+					hook_event_name: "PreToolUse",
+					session_id: ctx.sessionManager.getSessionId(),
+					tool_name: "AskUserQuestion",
+					tool_input: { questions },
+				});
+				if (guard.code === 2) {
+					return {
+						content: [
+							{
+								type: "text",
+								text: guard.stderr.trim() || "⚠️ 盯盘流程禁止 AskUserQuestion（ask_guard 拦截）",
+							},
+						],
+						isError: true,
+						details: { blocked_by: "ask_guard" },
+					};
+				}
+			} catch {
+				// 守卫异常不阻断问答
+			}
 			if (ctx.mode !== "tui") {
 				return {
 					content: [

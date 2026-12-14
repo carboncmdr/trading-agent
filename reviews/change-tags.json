@@ -121,6 +121,21 @@
       "evidence": "2026-12-11 凌晨美股会话 01a26065-df4e 被 SIGKILL（03:00:01），同市场另一会话仍在采样；该会话当夜两笔 SQQQ 均已在 00:18 前平仓，账户无孤儿仓。修复 PR #220 / v0.16.0。",
       "source": "manual",
       "verified": true
+    },
+    {
+      "date": "2026-12-14",
+      "title": "盯盘期间禁阻塞提问 + 禁 macmini（v0.16.1）",
+      "scope": [
+        "HK",
+        "US"
+      ],
+      "affects": [
+        "monitoring"
+      ],
+      "why": "AskUserQuestion 是阻塞工具，盯盘回合挂起时采样段结束无人分析、无人重启下一段，密采样链断掉 -> 漏单与漏机会，改变样本的监控连续性；本次起盯盘流程硬拦阻塞提问，改为后台通知 + 按默认处置继续，影响「盯盘断链时长」这一 monitoring 维度。同批的「盯盘禁用 macmini」是防止未来把关键路径移到远端引入断链与状态错位，本身不改变当前样本分布。",
+      "evidence": "用户 2026-12-14 立两条规则；改动见 v0.16.1（hooks/ask_guard.py / hooks/macmini_guard.py / scripts/ask_notify.py / 两个 pi 扩展 / SKILL.md 与 references）",
+      "source": "manual",
+      "verified": true
     }
   ]
 }

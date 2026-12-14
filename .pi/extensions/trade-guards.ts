@@ -44,6 +44,9 @@ const JMS_TRIGGER = /jms_pool\.py|ip_pool\.py/;
 // watch_commit_guard 只在共用盯盘 worktree 的 `git add -A/.` 上拦（多会话并行时归属混装）。
 // 只有命令里出现 add 的批量形态才 spawn，普通按路径 add / commit 不增加钩子开销。
 const COMMIT_SCOPE_TRIGGER = /\bgit\b[^;&|\n]*\badd\b[^;&|\n]*(?:-A\b|--all\b|-u\b|--update\b|\s\.(?:\s|$))/;
+// macmini_guard 只在盯盘流程里拦：命令里出现远端机器名 / macmini CLI 才 spawn
+// （2026-12-14 用户立：盯盘流程禁止使用 macmini）。
+const MACMINI_TRIGGER = /mac[-_ ]?mini/i;
 // read 工具禁止直接读的凭证文件（覆盖 ~/.tigeropen）。
 // 路径写法兼容绝对 / 相对（`accounts.json` 裸文件名也算）与 Windows 反斜杠。
 const READ_DENY = [
@@ -86,6 +89,24 @@ export default function tradeGuards(pi: ExtensionAPI) {
 				return;
 			}
 
+			// macmini 工具（全局扩展提供）直接按工具名拦：盯盘流程禁用 macmini（2026-12-14 立）。
+			if (toolName === "macmini_run" || toolName === "macmini_status") {
+				const payload = {
+					hook_event_name: "PreToolUse",
+					session_id: ctx.sessionManager.getSessionId(),
+					tool_name: toolName,
+					tool_input: (event as PiToolCallLike).input ?? {},
+				};
+				const r = await runHook("macmini_guard.py", ["pretool"], payload);
+				if (r.code === 2) {
+					return {
+						block: true,
+						reason: r.stderr.trim() || r.stdout.trim() || "[trade-guards] macmini_guard 拦截",
+					};
+				}
+				return;
+			}
+
 			const command = commandOf(event as PiToolCallLike);
 			if (!command) return;
 
@@ -110,6 +131,9 @@ export default function tradeGuards(pi: ExtensionAPI) {
 			}
 			if (COMMIT_SCOPE_TRIGGER.test(command)) {
 				jobs.push({ label: "watch_commit_guard", result: runHook("watch_commit_guard.py", ["pretool"], payload) });
+			}
+			if (MACMINI_TRIGGER.test(command)) {
+				jobs.push({ label: "macmini_guard", result: runHook("macmini_guard.py", ["pretool"], payload) });
 			}
 			if (jobs.length === 0) return;
 
