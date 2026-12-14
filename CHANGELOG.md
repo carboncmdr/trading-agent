@@ -1,3 +1,18 @@
+## [0.16.1] - 2026-12-14
+
+### 新增（盯盘流程两条硬约束：禁止阻塞式提问、禁止使用 macmini，2026-12-14 立）
+
+- **为什么改**：① `AskUserQuestion` 是阻塞工具，调用后本回合挂起等用户点选；盯盘循环靠「采样段结束 → AI 分析 → 写心跳 → 重启下一段」驱动，回合一挂，段结束时没人分析、没人重启下一段，40 秒密采样链当场断掉。用户 2026-12-14 立规：盯盘过程中禁止用 `AskUserQuestion` 阻塞盯盘进程；不得不问时用后台进程让 Linda 发通知，不阻塞盯盘流程。② 盯盘的采样 / 分析 / 下单 / 收尾必须跑在本机——macmini 与本机是两台独立机器（项目代码各自 clone），远端不可达会直接断掉盯盘，两台机器 `state/`（熔断 / 互斥 / 认领）时序不一致会让风控判断错位。用户 2026-12-14 立规：本项目的盯盘流程禁止使用 macmini。
+- **改了什么**：
+  1. `hooks/ask_guard.py`（新）：hook 协议判定，`monitor_guard._is_monitoring_session`（注册表 / 认领 / 当日开仓 / 当日采样任一）或盯盘注册表命中 → exit 2 拦截，stderr 给出替代路径（`ask_notify.py` 后台通知 → 按默认处置继续盯盘 → 安全动作延后确认）。
+  2. `.pi/extensions/ask-question.ts`：提问前先跑 `ask_guard.py`，拦截时把提示回给 AI（守卫异常 fail-open，不阻断提问）。
+  3. `.pi/skills/trade/scripts/ask_notify.py`（新）：后台通知脚本——发 Linda 飞书（复用 `notify_feishu.py` 的 lark-cli 通道与配置，不套停盯总结的业务黑名单，但拦账户号 / 密钥形态）+ 写待答队列 `state/pending_questions/` + 同 tag 同问题 10 分钟去重；发送失败不阻塞盯盘（exit 0 + `notified=false`）。
+  4. `hooks/macmini_guard.py`（新）+ `.pi/extensions/trade-guards.ts` 接线：`macmini_run` / `macmini_status` 工具与含 `mac-mini` / `macmini` 的 bash 命令，在港美可交易窗口或本会话被判为盯盘会话时拦截；盘外不拦。
+  5. 文档同步：`AGENTS.md`（新增「盯盘流程的两条硬约束」节 + hooks 映射）、`SKILL.md`（操作原则第 2 条、硬性护栏第 9 条、宿主说明）、`references/monitoring.md`（新增「盯盘不阻塞的两条硬约束」节）、`references/host-integration.md`（速查表 / 细节 / 验证状态）、`references/auto-mode.md`、`references/review-and-evaluation.md`（熔断重启确认落在盯盘期间时的处理）。
+  6. 顺手补两个既有 math-var-guard 欠账的文件级豁免注释（`auto-mode.md` / `review-and-evaluation.md`——历史公式与金额占位符被误判，不是本次引入）。
+- **验证**：`ts-syntax-check` 两个扩展通过、`py_compile` 三个脚本通过；`hooks/ask_guard.py` 与 `hooks/macmini_guard.py` 逐条判定用 monkeypatch 实测——ask：非盯盘放行 / 盯盘拦截（提示含替代命令）/ 其它工具放行 / 盯盘注册表命中拦截；macmini：`ssh mac-mini …` / `scp … mac-mini:` / `rsync … mac-mini:` / `macmini -l` / `macmini df -h` / 两个工具名拦截，`grep macmini` 与普通交易脚本放行，盘外放行；`ask_notify.py` 的 `--dry-run`、去重、发送路径（替身函数）跑通，消息首行自动带 session_id、待答记录状态 `notify=sent`——**未向真实飞书实发测试消息**。
+- **回归风险**：低-中。① 盯盘会话的 `AskUserQuestion` 从此被拦：切实盘 / 熔断重启确认若落在盯盘期间，改为「后台通知 + 保持原状（模拟盘 / 熔断）→ 停盯后再确认」，这是规则本意；实盘切换通常发生在盯盘启动前（会话尚未进入盯盘状态）不受影响。② 盘中任何本项目会话调用 macmini 相关工具 / 命令会被拦，盘外（复盘 / 开发）不受影响。③ 新增守卫均旁路失败静默（fail-open），正常盯盘、下单、发信号路径零改动。
+
 ## [0.16.0] - 2026-12-11
 
 ### 新增（多会话并行看护：会话心跳 + 按会话复活，2026-12-11 立）

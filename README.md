@@ -174,9 +174,9 @@ Day trading involves substantial risk of loss. Victor emits analysis and signals
 
 This project is released under the MIT License, and you are additionally asked to **credit the author and cite the source** whenever you use, redistribute, or build upon it:
 
-- **Author:** xhqing and contributors
+- **Author:** carboncmdr and contributors
 - **Project:** Victor — Day-Trading Agent (HK / US Equities)
-- **Source:** https://github.com/xhqing/trading-agent
+- **Source:** https://github.com/carboncmdr/trading-agent
 
 If you fork, reference, or derive from this repository, please retain this attribution — the author name, the project name, and the repository URL — in your documentation, README, or acknowledgements.
 
@@ -184,4 +184,4 @@ If you fork, reference, or derive from this repository, please retain this attri
 
 ## License
 
-[MIT](LICENSE.md) © 2026 xhqing and contributors.
+[MIT](LICENSE.md) © 2026 carboncmdr and contributors.

@@ -21,7 +21,7 @@
 3. `gitleaks dir` 与 `gitleaks protect --staged` 均为 0 命中；commit message、PR / Issue 正文、Release notes 等公开文本另外单独自检。
 4. 本次改动附带的离线验证脚本全部通过，并把结论写进 CHANGELOG。
 5. 走 `/bump` → `/add` → `/commit` → PR + CI → `/release` 完整链；不打已存在的 tag，不 force push，不直推 remote main。
-6. 发布后用 `gh release view v<版本> -R xhqing/trading-agent` 实测可见，不能凭 VERSION 或 CHANGELOG 推断发布状态。
+6. 发布后用 `gh release view v<版本> -R carboncmdr/trading-agent` 实测可见，不能凭 VERSION 或 CHANGELOG 推断发布状态。
 
 ## 三、前提依赖的裁定
 
