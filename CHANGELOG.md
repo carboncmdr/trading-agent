@@ -1,3 +1,17 @@
+## [0.16.2] - 2026-12-17
+
+### 修复（币种写法改字母代码：USD / HKD，2026-12-15 用户立）
+
+- **为什么改**：全局规则 2026-12-15 改写——金额不再用任何货币符号，一律「三字母货币代码 + 空格 + 数字」（美元 `USD 1,234.56`、港币 `HKD 9,876.54`），此前允许的 `US$` / `HK$` 与一直禁止的裸 `$` 一并弃用。原因是符号既不表明币种、又容易被误读（本项目港美同场，裸 `$` 分不清美元还是港币）。
+- **改了什么**：
+  1. 规则层：`SKILL.md`「第一原则」第 6 条改写为字母代码口径 + 历史文件存量处理方式；「金额一律带币种单位」条与 `--market` 币种说明同步；`references/signal-mode.md` 的了结行模板改成 `±HKD P` / `HKD <本机账本读数>`。
+  2. `stop_summary.py`：`CUR = "USD" / "HKD"`（原 `US$` / `HK$`），`money()` / `money_abs()` / 汇总行改成「代码 + 空格 + 数字」（输出形如 `-USD 129.82`、`总 max_loss USD 425.15`），表格列名沿用 `（USD）`。
+  3. `review.py`：四情景金额的 `unit` 改 `USD` / `HKD`，13 处拼接补空格。
+  4. 价格解析正则兼容新旧两种前缀：`stop_summary.py`（7 处）、`account_status.py`、`r_audit.py`、`r_phases_chart.py` 改为 `(?:USD|HKD|US$|HK$|$)?`——历史 actions / signals 记录里的 `US$` / `HK$` / 裸 `$` 仍要能解析，新记录按新写法解析。
+  5. 顺手把本次触碰文件里的旧写法示例换成新写法（`fee_schedule.py`、`review.py`、`open_position_tiger_us.py`、`stop_summary.py`、`move_stop_tiger.py`、`move_stop_tiger_us.py`、`account_status.py`、`references/auto-mode.md`）；`signals/` / `actions/` / `reviews/` 里的历史金额属存量，不返工。
+- **验证**：9 个脚本 `py_compile` 全通过；正则兼容性自测 6 种写法（`USD 62.50` / `US$62.50` / `HK$61.90` / `$62.50` / 裸 `62.50` / `HKD 61.90`）四个正则全部正确取值；`stop_summary.py --market us --date 2026-12-08 --scope account --dry-run` 实跑输出 `净盈亏 -USD 129.82｜总 max_loss USD 425.15`、明细 `-USD 90.08` / `+USD 51.23`，与原口径数字一致；`--market hk --date 2026-12-05 --dry-run` 输出 `+HKD 0.00`、列名 `（HKD）`；`review.py reviews/2026-12-14-trades-us.csv --fx 7.84` 四情景输出 `USD 6.06` / `USD 147.37` / `USD 255.10`。
+- **回归风险**：低。只改展示格式与解析正则的**新增**分支（旧分支原样保留），不涉交易策略、风控参数、下单逻辑与止损计算；下游若有人肉依赖 `US$` 前缀解析的临时脚本，本次保留兼容，不受影响。
+
 ## [0.16.1] - 2026-12-14
 
 ### 新增（盯盘流程两条硬约束：禁止阻塞式提问、禁止使用 macmini，2026-12-14 立）

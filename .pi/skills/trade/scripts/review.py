@@ -43,7 +43,7 @@ CSV 字段（首行表头，逗号分隔；# 开头行当注释跳过）:
   港股单边费 = 佣金(max(15, 成交额×0.029%)) + 印花税(个股0.1%,ETF免) + 各征费 + 固定平台费(15/笔)；
   美股单边费 = 佣金(0.0039/股, **最低 0.99**/笔, cap 0.5%×额) + 平台费(0.004/股, 最低 1/笔, cap 0.5%×额)
   + 外部机构费(0.003/股, 最低 0.99/笔, cap 7%×额) + CAT(0.000003/股) + 卖侧规费(0.79bp×额, 仅卖单)。
-  （2026-10-24 修正：三项每笔最低此前只实现了平台费一项，小仓位单边费被低估约 US$1.79；详见 fee_schedule.py 模块 docstring）
+  （2026-10-24 修正：三项每笔最低此前只实现了平台费一项，小仓位单边费被低估约 USD 1.79；详见 fee_schedule.py 模块 docstring）
   按「市场 + 标的类型(type列 stock/etf) + 成交额/股数」精确算，见 fee_schedule.py。
   R 分母 = 净 max_loss = 毛 M + 开仓边费 + 止损价平仓边费（止损价由 M/shares 反推）——
   止损价精确成交的笔净 R 恰好 −1.000，最大亏损不深于 −1R（仅剩滑点一层）。
@@ -505,20 +505,20 @@ def money_scenarios(trades, S, currency, fx):
     N = len(Ms)
     EV, Pbar = S['EV'], S['Pbar']
     currency = currency or 'HKD/样本'
-    unit = 'US$' if currency == 'USD' else ('HK$' if currency == 'HKD' else '金额')
+    unit = 'USD' if currency == 'USD' else ('HKD' if currency == 'HKD' else '金额')
     b_unit, b_src = _load_b_unit(currency, fx) if currency in ('USD', 'HKD') else (None, '样本币种混合，不做 B 换算')
     M_min, M_mean, M_max = min(Ms), mean(Ms), max(Ms)
 
     rows = []
     rows.append(('下限情景', M_min, EV * M_min,
-                 f'取样本内最小 max_loss（{unit}{M_min:,.2f}）当单位风险：最保守的金额估计'))
+                 f'取样本内最小 max_loss（{unit} {M_min:,.2f}）当单位风险：最保守的金额估计'))
     rows.append(('实测金额', None, Pbar,
                  '各笔用自己实际的 max_loss，直接是账户真值，无需任何假设'))
     rows.append(('平均风险', M_mean, EV * M_mean,
-                 f'取样本平均 max_loss（{unit}{M_mean:,.2f}）；仅当 R 与 M 独立时才等于实测金额'))
+                 f'取样本平均 max_loss（{unit} {M_mean:,.2f}）；仅当 R 与 M 独立时才等于实测金额'))
     if b_unit:
         rows.append(('上限情景', b_unit, EV * b_unit,
-                     f'取计划预算 B（{unit}{b_unit:,.2f}）；仅当账户买力足以让每笔 risk=B 时成立'))
+                     f'取计划预算 B（{unit} {b_unit:,.2f}）；仅当账户买力足以让每笔 risk=B 时成立'))
     else:
         rows.append(('上限情景', None, None, 'B 不可用（样本币种混合或 config 读取失败），本项跳过'))
 
@@ -536,10 +536,10 @@ def money_scenarios(trades, S, currency, fx):
     print("\n【金额口径四情景】（R 是技能口径；每笔赚多少钱必须单独算，2026-11-18 用户立）")
     print(f"  {'情景':<8}{'单位风险':>12}{'每笔期望金额':>14}   说明")
     for name, m, val, note in rows:
-        m_txt = f'{unit}{m:,.2f}' if m is not None else '—'
+        m_txt = f'{unit} {m:,.2f}' if m is not None else '—'
         v_txt = f'{val:+,.2f}' if val is not None else '—'
         print(f"  {name:<8}{m_txt:>12}{v_txt:>14}   {note}")
-    print(f"  样本 max_loss：最小 {unit}{M_min:,.2f} / 平均 {unit}{M_mean:,.2f} / 最大 {unit}{M_max:,.2f}")
+    print(f"  样本 max_loss：最小 {unit} {M_min:,.2f} / 平均 {unit} {M_mean:,.2f} / 最大 {unit} {M_max:,.2f}")
     print(f"  B 来源：{b_src}")
     print("  三项诊断：")
     if s_ratio:
@@ -554,7 +554,7 @@ def money_scenarios(trades, S, currency, fx):
         print(f"    ② corr(R,M) = {corr:+.3f}（p={pval:.3f}，{sig}）——显著则禁止用 mean(R)×mean(M) 近似金额")
     fmt_grp = lambda g: (f"N={len(g)} mean(R)={mean([t['R'] for t in g]):+.3f} "
                          f"mean(P)={mean([t['P'] for t in g]):+.2f}") if g else 'N=0'
-    print(f"    ③ 按 max_loss 中位数（{unit}{med:,.2f}）分层：小风险组 {fmt_grp(grp_small)}；大风险组 {fmt_grp(grp_big)}")
+    print(f"    ③ 按 max_loss 中位数（{unit} {med:,.2f}）分层：小风险组 {fmt_grp(grp_small)}；大风险组 {fmt_grp(grp_big)}")
     print("  判读要点：E[P]=E[R]·E[M]+Cov(R,M)。四情景的差距本身就说明「R×B」的外推偏差有多大。")
 
     # ---- Markdown 块（供复盘报告逐条粘贴）----
@@ -566,11 +566,11 @@ def money_scenarios(trades, S, currency, fx):
     md.append("| 情景 | 单位风险 | 每笔期望金额 | 含义与成立条件 |")
     md.append("|---|---|---|---|")
     for name, m, val, note in rows:
-        m_txt = f'{unit}{m:,.2f}' if m is not None else '—'
+        m_txt = f'{unit} {m:,.2f}' if m is not None else '—'
         v_txt = f'{val:+,.2f}' if val is not None else '—'
         md.append(f"| {name} | {m_txt} | {v_txt} | {note} |")
     md.append("")
-    md.append(f"样本 max_loss：最小 {unit}{M_min:,.2f} / 平均 {unit}{M_mean:,.2f} / 最大 {unit}{M_max:,.2f}；"
+    md.append(f"样本 max_loss：最小 {unit} {M_min:,.2f} / 平均 {unit} {M_mean:,.2f} / 最大 {unit} {M_max:,.2f}；"
               f"B 来源：{b_src}。\n")
     md.append("**三项诊断**\n")
     if s_ratio:
@@ -584,7 +584,7 @@ def money_scenarios(trades, S, currency, fx):
         sig = '显著' if (pval is not None and pval < 0.05) else '不显著'
         md.append(f"2. `corr(R, M) = {corr:+.3f}`（p = {pval:.3f}，{sig}）。"
                   "若显著，则「平均风险」情景（mean(R)×mean(M)）也会失真，只能用实测金额。")
-    md.append(f"3. 按 max_loss 中位数（{unit}{med:,.2f}）分层：小风险组 {fmt_grp(grp_small)}；"
+    md.append(f"3. 按 max_loss 中位数（{unit} {med:,.2f}）分层：小风险组 {fmt_grp(grp_small)}；"
               f"大风险组 {fmt_grp(grp_big)}。用于检验「赢家的风险是否系统性偏小」。\n")
     md.append("**读法**：① 技能看 `mean(R)`（与账户大小无关）；② 真实收益看「实测金额」；"
               "③ 下限 / 平均风险 / 上限三个情景是「如果单位风险换一个值」的推演，"
