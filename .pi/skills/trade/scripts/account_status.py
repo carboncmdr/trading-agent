@@ -134,9 +134,9 @@ def _parse_actions(files):
             mqty = re.search(r'\|\s*量\s*\|\s*([\d,]+)', sec)
             qty = int(mqty.group(1).replace(',', '')) if mqty else 0
             # 止损价：开仓「| 止损 | **HK$61.90**…」/ 移损「| 新止损 | **443.0…」（表格行首个
-            # 数字；2026-09-18 修：原正则 `\*{0,2}(\d+` 遇货币前缀（HK$/US$/$）即失配 →
+            # 数字；2026-09-18 修：原正则 `\*{0,2}(\d+` 遇货币前缀（HKD/USD 或旧记录的 HK$/US$/$）即失配 →
             # stop 恒为 None，「止损单铁律」恢复指引的失效前止损价一直取不到）
-            _pp = r'(?:HK\$|US\$|\$)?\s*'
+            _pp = r'(?:HKD|USD|HK\$|US\$|\$)?\s*'
             stop = None
             mstop = (re.search(r'\|\s*止损\s*\|\s*\*{0,2}' + _pp + r'(\d+(?:\.\d+)?)', sec)
                      if etype == 'open'

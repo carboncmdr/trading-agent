@@ -104,6 +104,8 @@ def owned_entries(actions_path, stag):
     短标记按前缀兼容，但这类标记无法区分并发会话，命中时显式告警。
 
     2026-11-11 同批修：价格正则补货币前缀（`**US$718.42**` / `**HK$61.90**`）。
+    2026-12-15：货币写法改字母代码（USD / HKD，代码 + 空格 + 数字），正则同时接受新旧两种前缀
+    ——历史 actions 记录里的 `US$` / `HK$` / 裸 `$` 仍要能解析，新记录写 `USD 718.42`。
     2026-11-10 实录里 5 笔 MU 的成交价都是带 `US$` 的粗体写法，旧正则只认裸数字，
     导致这 5 笔全部解析不出来、会话过滤只剩 NVDA 两笔——即便会话标识不撞前缀，
     本场也会被误报成 0 笔。同类修复 2026-09-18 已在 account_status.py 做过，
@@ -124,7 +126,7 @@ def owned_entries(actions_path, stag):
             continue
         if is_legacy(m_sid.group(1)):
             legacy_hits += 1
-        m_entry = re.search(r"\|\s*\**\s*成交价\s*\**\s*\|\s*\**\s*(?:US\$|HK\$|\$)?\s*([\d.]+)", window)
+        m_entry = re.search(r"\|\s*\**\s*成交价\s*\**\s*\|\s*\**\s*(?:USD|HKD|US\$|HK\$|\$)?\s*([\d.]+)", window)
         if m_entry:
             try:
                 out.append((sym, float(m_entry.group(1)), prefix))
@@ -365,8 +367,8 @@ def original_stops(actions_path):
     except Exception:
         return out
     for sym, window in _iter_open_sections(txt, window_len=1400):
-        m_entry = re.search(r"\|\s*\**\s*成交价\s*\**\s*\|\s*\**\s*(?:US\$|HK\$|\$)?\s*([\d.]+)", window)
-        m_stop = re.search(r"\|\s*\**\s*止损\s*\**\s*\|\s*\**\s*(?:US\$|HK\$|\$)?\s*([\d.]+)", window)
+        m_entry = re.search(r"\|\s*\**\s*成交价\s*\**\s*\|\s*\**\s*(?:USD|HKD|US\$|HK\$|\$)?\s*([\d.]+)", window)
+        m_stop = re.search(r"\|\s*\**\s*止损\s*\**\s*\|\s*\**\s*(?:USD|HKD|US\$|HK\$|\$)?\s*([\d.]+)", window)
         if sym and m_entry and m_stop:
             try:
                 out.append((sym, float(m_entry.group(1)), float(m_stop.group(1))))
@@ -463,10 +465,10 @@ def parse_open_records(actions_path):
 
         out.append({
             "symbol": sym,
-            "ref": num(r"\|\s*\**\s*参考价\s*\**\s*\|\s*\**\s*(?:US\$|HK\$|\$)?\s*([\d.]+)"),
-            "entry": num(r"\|\s*\**\s*成交价\s*\**\s*\|\s*\**\s*(?:US\$|HK\$|\$)?\s*([\d.]+)"),
-            "stop": num(r"\|\s*\**\s*止损\s*\**\s*\|\s*\**\s*(?:US\$|HK\$|\$)?\s*([\d.]+)"),
-            "target": num(r"\|\s*\**\s*止盈\s*\**\s*\|\s*\**\s*(?:US\$|HK\$|\$)?\s*([\d.]+)"),
+            "ref": num(r"\|\s*\**\s*参考价\s*\**\s*\|\s*\**\s*(?:USD|HKD|US\$|HK\$|\$)?\s*([\d.]+)"),
+            "entry": num(r"\|\s*\**\s*成交价\s*\**\s*\|\s*\**\s*(?:USD|HKD|US\$|HK\$|\$)?\s*([\d.]+)"),
+            "stop": num(r"\|\s*\**\s*止损\s*\**\s*\|\s*\**\s*(?:USD|HKD|US\$|HK\$|\$)?\s*([\d.]+)"),
+            "target": num(r"\|\s*\**\s*止盈\s*\**\s*\|\s*\**\s*(?:USD|HKD|US\$|HK\$|\$)?\s*([\d.]+)"),
             "init_r": num(r"\|\s*\**\s*初始预期赔率\s*\**\s*\|\s*\**\s*R?\s*([\d.]+)"),
             "fix_r": num(r"\|\s*\**\s*修正预期赔率\s*\**\s*\|\s*\**\s*R?\s*([\d.]+)"),
         })
@@ -823,7 +825,7 @@ def main():
         ml = net_max_loss(t, a.market)
         # 未配对成交腿（2026-11-17 立，T198）：根订单没有配对平仓成交 = 孤儿腿 / 未平仓。
         # 它的盈亏恒为 0，但那条 max_loss 不是任何真实交易的风险——旧实现把它当 0 盈亏行
-        # 照算分母（2026-11-16 实录：两条孤儿腿 max_loss 合计 US$501.60，把当天实际落地
+        # 照算分母（2026-11-16 实录：两条孤儿腿 max_loss 合计 USD 501.60，把当天实际落地
         # 赔率从 0.83R 稀释成 0.32R）。现在单独统计、不进分子分母，明细里标 ✱。
         paired = t.get("exit") is not None
         t["unpaired"] = not paired
@@ -862,24 +864,24 @@ def main():
     sh_r_w = (sh_net / sh_ml) if sh_ml else None
 
 
-    # 币种单位（2026-10-23 用户立：所有金额必须带单位；2026-11-04 修订：美元写 US$、不再用裸 $；
-    # 港股写 HK$；港美分开统计，币种随 --market 走）
-    CUR = "US$" if a.market == "us" else "HK$"
+    # 币种单位（2026-10-23 用户立：所有金额必须带单位；2026-12-15 起改字母代码，不再用 US$ / HK$ /
+    # 裸 $ 这类符号写法。港美分开统计，币种随 --market 走；拼接一律「代码 + 空格 + 数字」）
+    CUR = "USD" if a.market == "us" else "HKD"
 
     def money(x):
-        """金额带币种单位：+US$21.08 / -US$36.52 / +HK$21.08（正负号在币种符号前）。"""
+        """金额带币种单位：+USD 21.08 / -USD 36.52 / +HKD 21.08（正负号在货币代码前）。"""
         s = f"{x:+.2f}"
-        return f"{s[0]}{CUR}{s[1:]}"
+        return f"{s[0]}{CUR} {s[1:]}"
 
-    print(f"净盈亏 {money(total_pnl)}｜总 max_loss {CUR}{total_ml:.2f}｜整体赔率 "
+    print(f"净盈亏 {money(total_pnl)}｜总 max_loss {CUR} {total_ml:.2f}｜整体赔率 "
           f"{('%.2fR' % overall_r) if overall_r is not None else 'N/A'}｜胜率 "
           f"{(wins / n_paired * 100 if n_paired else 0):.0f}%"
-          + (f"｜已剔除未配对成交腿 {n_unpaired} 条（max_loss {CUR}{unpaired_ml:.2f}）"
+          + (f"｜已剔除未配对成交腿 {n_unpaired} 条（max_loss {CUR} {unpaired_ml:.2f}）"
              if n_unpaired else ""))
 
     def money_abs(x):
-        """不带符号的金额（用于 max_loss 这类恒正项）：US$299.62。"""
-        return f"{CUR}{x:.2f}"
+        """不带符号的金额（用于 max_loss 这类恒正项）：USD 299.62。"""
+        return f"{CUR} {x:.2f}"
 
     def stage_str(rw):
         """三阶段赔率一行展示：初始预期 → 修正预期 → 实际落地（缺失的显示 —）。"""

@@ -57,7 +57,7 @@ def parse_actions(market, since=None, until=None):
         heads = list(re.finditer(r"^[^\n]*?开仓\s*·\s*([A-Z]{1,6})\.([A-Z0-9]{1,6})[^\n]*$", txt, re.M))
         for idx, h in enumerate(heads):
             body = txt[h.end(): heads[idx + 1].start() if idx + 1 < len(heads) else len(txt)]
-            entry = _num(r"\|\s*\**\s*成交价\s*\**\s*\|\s*\**\s*\\{0,2}\$?([\d.]+)", body)
+            entry = _num(r"\|\s*\**\s*成交价\s*\**\s*\|\s*\**\s*(?:USD|HKD|US\$|HK\$|\\{0,2}\$)?\s*([\d.]+)", body)
             # 三阶段回填行：初始 X → 修正 Y → 实际落地 Z
             tri = re.search(r"三阶段赔率回填[^\n]*", body)
             init = fixed = None

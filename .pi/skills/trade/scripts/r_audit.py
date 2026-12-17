@@ -37,7 +37,7 @@ LIBRARIES = {
 OUT_CSV = ROOT / "reviews" / "2026-11-12-r-audit.csv"
 OUT_MD = ROOT / "reviews" / "2026-11-12-r-audit.md"
 
-_NUM = r"([-+−]?)\s*\\{0,2}\$?\s*(?:US\$|HK\$)?\s*([\d,]+(?:\.\d+)?)"
+_NUM = r"([-+−]?)\s*\\{0,2}\$?\s*(?:USD|HKD|US\$|HK\$)?\s*([\d,]+(?:\.\d+)?)"
 
 
 def _table_num(body, label):
