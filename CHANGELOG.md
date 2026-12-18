@@ -1,3 +1,11 @@
+## [Unreleased]
+
+### 变更（会话角色术语改为 agentLeader / projLeader / agentWorker / projWorker，2026-12-18）
+
+- **为什么改**：全局规则 2026-12-18 重命名并拆分了会话角色——`subLeader` 改名 **`projLeader`**（子项目主工作区 main），原笼统的 `Worker` 拆成两种：Agent 项目 worktree = **`agentWorker`**、子项目 worktree = **`projWorker`**；同时新增硬规则「任何 agent 不得修改其它 agent 项目的任何内容」。本项目 `AGENTS.md` 的角色段还停在旧名，不跟着改会让子项目派单时的 `agent_call` / `agent_wake` 命名与角色判定对不上（工具侧已按新名校验）。
+- **改了什么**：`AGENTS.md`「子项目清单」节「智能体专属文件归属」段的会话角色句按新口径重写——`TradingProofs` 主工作区 main 由 `subLeader` 改 `projLeader`，本项目与子项目两种 worktree 分别写明 `agentWorker` / `projWorker`，补上子项目会话命名（`<项目名>-projLeader` / `<项目名>-projWorker`，不用负责人名字）与四类 `dir` 对应关系；纯术语与角色口径更新，不涉交易策略、脚本与护栏逻辑，不改变任何实际权限边界。
+- **回归风险**：无。仅文档术语，无代码、配置、钩子改动；`CHANGELOG.md` 里的历史 `subLeader` 记录属存量留痕，不返工。
+
 ## [0.16.2] - 2026-12-17
 
 ### 修复（币种写法改字母代码：USD / HKD，2026-12-15 用户立）
